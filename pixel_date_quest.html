@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#f6f2df">
+<title>Сердечный забег</title>
+<style>
+:root{--ink:#263238;--paper:#f6f2df;--green:#4b8b62;--pink:#ef6b91}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:14px;display:grid;place-items:center;background:#dcebdc;color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.shell{width:min(100%,650px);background:var(--paper);border:4px solid var(--ink);box-shadow:8px 8px 0 #263238;border-radius:5px;padding:18px;text-align:center}
+.brand{font-size:12px;letter-spacing:3px;font-weight:900;color:#54745d}
+h1{font-size:clamp(25px,6vw,38px);margin:8px 0;text-transform:uppercase}
+p{line-height:1.55}
+.pixel{image-rendering:pixelated}
+.hud{display:flex;justify-content:space-between;font-weight:900;font-size:14px;margin:10px 2px}
+canvas{display:block;width:100%;height:auto;border:3px solid var(--ink);background:#eaf4e5;image-rendering:pixelated;touch-action:manipulation}
+button{font:900 15px ui-monospace,monospace;border:3px solid var(--ink);border-radius:3px;background:var(--pink);color:#211d25;padding:12px 18px;box-shadow:4px 4px 0 var(--ink);margin:7px;cursor:pointer}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.secondary{background:#d6e7ce}
+#game,#finish{display:none}
+.small{font-size:12px;color:#59665d}
+#finish .big{font-size:42px}
+#reply{min-height:26px;font-weight:900}
+</style>
+</head>
+<body>
+<main class="shell">
+ <div class="brand">★ PIXEL DATE QUEST ★</div>
+ <section id="intro">
+  <div class="big" style="font-size:54px">🦖</div>
+  <h1>Сердечный забег</h1>
+  <p>Помоги динозаврику собрать <b>10 сердечек</b>!<br>Осторожно: на пути кактусы.</p>
+  <button id="start">НАЧАТЬ ИГРУ ▶</button>
+  <p class="small">На телефоне нажимай на игровое поле, чтобы прыгать.</p>
+ </section>
+ <section id="game">
+  <div class="hud"><span>♥ <span id="score">0</span> / 10</span><span>РЕКОРД: <span id="best">0</span></span></div>
+  <canvas id="board" width="640" height="260" aria-label="Пиксельная игра с динозавриком"></canvas>
+  <p class="small">ТАП / ПРОБЕЛ — ПРЫЖОК</p>
+  <button class="secondary" id="pause">ПАУЗА</button>
+ </section>
+ <section id="finish">
+  <div class="big">🏆 ♥ 🏆</div>
+  <h1>Уровень пройден!</h1>
+  <p>Ты собрал все 10 сердечек.<br>И теперь у меня есть один вопрос…</p>
+  <h2>Пойдём в воскресенье посмотреть на зверушек? 🐾</h2>
+  <button id="yes">ДА! ❤️</button><button class="secondary" id="maybe">Я подумаю</button>
+  <div id="reply" aria-live="polite"></div>
+  <p class="small">Спасибо, что сыграл(а) в мою маленькую игру 💗</p>
+  <button class="secondary" id="again">ИГРАТЬ ЕЩЁ</button>
+ </section>
+</main>
+<script>
+const $=id=>document.getElementById(id), canvas=$('board'),ctx=canvas.getContext('2d');
+let raf=0,active=false,paused=false,frame=0,score=0,speed=4.2,hero,spikes,gems,best=Number(localStorage.getItem('pixelDateBest')||0);
+$('best').textContent=best;
+function show(section){['intro','game','finish'].forEach(id=>$(id).style.display=id===section?'block':'none');}
+function start(){cancelAnimationFrame(raf);show('game');frame=0;score=0;speed=4.2;hero={x:78,y:179,vy:0,ground:true};spikes=[];gems=[];active=true;paused=false;$('score').textContent='0';$('pause').textContent='ПАУЗА';loop();}
+function jump(){if(active&&!paused&&hero.ground){hero.vy=-11.8;hero.ground=false;}}
+$('start').onclick=start;$('again').onclick=start;
+$('pause').onclick=()=>{if(!active)return;paused=!paused;$('pause').textContent=paused?'ПРОДОЛЖИТЬ':'ПАУЗА';if(!paused)loop();};
+canvas.addEventListener('pointerdown',jump);
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&$('game').style.display==='block'){e.preventDefault();jump();}});
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);}
+function dino(x,y){
+  // pixel-art silhouette: tail, body, neck, head, eye, legs and back plates
+  const c='#397d58',dark='#285b43';
+  rect(x+8,y+13,25,15,c);rect(x+25,y+3,11,16,c);rect(x+29,y-5,18,13,c);rect(x+42,y,8,5,c);
+  rect(x,y+10,10,5,c);rect(x+3,y+15,7,5,c);
+  rect(x+13,y+26,6,9,dark);rect(x+28,y+26,6,9,dark);
+  rect(x+16,y+6,5,6,'#65a879');rect(x+23,y+4,5,7,'#65a879');rect(x+30,y+1,5,6,'#65a879');
+  rect(x+40,y-2,3,3,'#fff');rect(x+41,y-1,1,1,'#182b22');
+}
+function heart(x,y){const s=3,c='#ed5b85';rect(x+3,y,s,s,c);rect(x+12,y,s,s,c);rect(x,y+3,s*6,s,c);rect(x+3,y+6,s*4,s,c);rect(x+6,y+9,s*2,s,c);rect(x+9,y+12,s,s,c);}
+function cactus(o){const c='#478653',d='#2e6742';rect(o.x+9,203-o.h,9,o.h,c);rect(o.x,203-o.h+12,9,7,c);rect(o.x,203-o.h+5,5,14,c);rect(o.x+18,203-o.h+20,8,7,c);rect(o.x+21,203-o.h+12,5,15,c);rect(o.x+9,203-o.h,9,3,d);}
+function stop(){active=false;cancelAnimationFrame(raf);ctx.fillStyle='#172b22';ctx.font='bold 24px monospace';ctx.textAlign='center';ctx.fillText('ОЙ! КАКТУС 🌵',320,105);ctx.font='14px monospace';ctx.fillText('Нажми «Начать заново»',320,132);ctx.textAlign='left';$('pause').textContent='НАЧАТЬ ЗАНОВО';$('pause').onclick=start;}
+function win(){active=false;cancelAnimationFrame(raf);best=Math.max(best,score);localStorage.setItem('pixelDateBest',best);$('best').textContent=best;show('finish');}
+function loop(){
+  if(!active||paused)return;frame++;ctx.clearRect(0,0,640,260);
+  rect(0,0,640,260,'#eaf4e5');
+  // pixel clouds
+  for(let i=0;i<3;i++){let x=(i*250-(frame*.35)%750+750)%750;rect(x+8,40,36,8,'#fff');rect(x+16,32,20,8,'#fff');}
+  rect(0,203,640,57,'#d3e6c6');rect(0,203,640,3,'#527b52');
+  for(let i=0;i<16;i++){let x=(i*53-(frame*speed)%848+848)%848;rect(x,220,16,3,'#a4c393');}
+  hero.vy+=.58;hero.y+=hero.vy;if(hero.y>=179){hero.y=179;hero.vy=0;hero.ground=true;}dino(hero.x,hero.y);
+  if(frame%105===0)spikes.push({x:650,h:27+Math.floor(Math.random()*15)});
+  if(frame%78===0)gems.push({x:650,y:115+Math.floor(Math.random()*38)});
+  for(const o of spikes){o.x-=speed;cactus(o);if(hero.x+46>o.x+1&&hero.x+2<o.x+27&&hero.y+35>203-o.h){stop();return;}}
+  for(const g of gems){g.x-=speed;heart(g.x,g.y);if(Math.abs(g.x-(hero.x+25))<25&&Math.abs(g.y-(hero.y+15))<24){g.x=-100;score++;$('score').textContent=score;if(score>=10){win();return;}}}
+  spikes=spikes.filter(o=>o.x>-40);gems=gems.filter(g=>g.x>-50);
+  if(frame%600===0)speed=Math.min(7,speed+.35);
+  raf=requestAnimationFrame(loop);
+}
+
+// Отправка выбранного ответа в Telegram через Cloudflare Worker.
+async function sendAnswer(answer, successText){
+  const buttons=[$('yes'),$('maybe')];
+  buttons.forEach(button=>button.disabled=true);
+  $('reply').textContent='Отправляю ответ…';
+  try{
+    const response=await fetch('https://pixel-date-quest.ssergiy200248.workers.dev/answer',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({answer})
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||data.error)throw new Error(data.error||'Ошибка отправки');
+    $('reply').textContent=successText;
+  }catch(error){
+    $('reply').textContent='Не удалось отправить ответ. Попробуй ещё раз.';
+    buttons.forEach(button=>button.disabled=false);
+  }
+}
+$('yes').onclick=()=>sendAnswer('yes','УРА! Тогда это будет наше маленькое приключение! ❤️');
+$('maybe').onclick=()=>sendAnswer('think','Конечно, подумай спокойно 😊');
+</script>
+</body></html>
